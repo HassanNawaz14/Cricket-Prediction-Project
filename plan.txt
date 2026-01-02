@@ -1,0 +1,150 @@
+🏏 Pakistan‑Centric Cricket Analytics Project Plan
+1. Problem Definition
+Goal 1: Predict Pakistani player performance (runs for batsmen, wickets for bowlers).
+
+Goal 2: Predict Pakistan’s win probability in matches.
+
+Scope:
+
+Only Pakistani players are modeled individually.
+
+Opponents are aggregated into team‑level features (bowling strength, batting strength).
+
+Dataset = Ultimate Ball‑by‑Ball Cricket Dataset filtered to matches involving Pakistan.
+
+2. Data Acquisition
+Dataset: Ultimate Ball‑by‑Ball Cricket Dataset (CSV/JSON).
+
+Action Plan in Jupyter:
+
+python
+import pandas as pd
+
+# Load dataset
+df = pd.read_csv("ball_by_ball.csv")
+
+# Filter Pakistan matches
+pak_matches = df[(df['team1'] == 'Pakistan') | (df['team2'] == 'Pakistan')]
+Storage: Save filtered data into SQLite for efficient querying:
+
+python
+import sqlite3
+conn = sqlite3.connect("pak_cricket.db")
+pak_matches.to_sql("ball_by_ball", conn, if_exists="replace", index=False)
+3. Data Preprocessing
+Tasks:
+
+Standardize player names (map aliases → canonical names).
+
+Handle missing values (rain‑affected matches).
+
+Encode categorical variables (venue, toss, format).
+
+Action Plan:
+
+python
+# Example: clean player names
+pak_matches['batsman'] = pak_matches['batsman'].str.strip().str.title()
+pak_matches['bowler'] = pak_matches['bowler'].str.strip().str.title()
+4. Feature Engineering (Player Feature Store)
+Player Features (Pakistan only):
+
+Batting average, strike rate, boundary rate, dot‑ball rate.
+
+Rolling form (last 5/10 innings).
+
+Venue averages.
+
+Opposition strength index.
+
+Bowler Features:
+
+Bowling average, economy, strike rate, wickets per match.
+
+Phase splits (powerplay/middle/death).
+
+Team Features:
+
+Toss outcome, batting order, venue averages.
+
+Aggregated player stats for XI.
+
+Action Plan:
+
+python
+# Example: compute batting average per player
+player_runs = pak_matches.groupby('batsman')['runs_off_bat'].sum()
+player_dismissals = pak_matches[pak_matches['wicket_type'].notnull()].groupby('batsman').size()
+batting_avg = player_runs / player_dismissals
+5. Exploratory Data Analysis (EDA)
+Player‑level EDA: Distribution of runs/wickets, strike rate vs dismissal probability.
+
+Team‑level EDA: Toss impact, venue scoring patterns.
+
+Action Plan:
+
+python
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+sns.histplot(batting_avg, bins=20)
+plt.title("Distribution of Batting Averages (Pakistan Players)")
+plt.show()
+6. Modeling
+🔹 Player Performance (Runs/Wickets)
+Model 1: Poisson regression → runs/wickets as count data.
+
+Model 2: XGBoost regression → nonlinear interactions.
+
+Action Plan:
+
+python
+from sklearn.linear_model import PoissonRegressor
+X = player_features.drop(columns=['target_runs'])
+y = player_features['target_runs']
+model_runs = PoissonRegressor().fit(X, y)
+🔹 Pakistan Win Prediction
+Model 1: Logistic Regression → baseline win/loss.
+
+Model 2: Gradient Boosting → advanced win probability.
+
+Action Plan:
+
+python
+from sklearn.linear_model import LogisticRegression
+X = team_features.drop(columns=['win'])
+y = team_features['win']
+model_win = LogisticRegression().fit(X, y)
+7. Model Evaluation
+Player performance: RMSE, MAE, log‑likelihood.
+
+Team win prediction: Accuracy, ROC‑AUC, calibration plots.
+
+Action Plan:
+
+python
+from sklearn.metrics import mean_absolute_error, roc_auc_score
+
+mae = mean_absolute_error(y_test, y_pred_runs)
+auc = roc_auc_score(y_test_win, y_pred_win_proba)
+8. Deployment & Visualization
+Streamlit Dashboard:
+
+Input: player name + match context → output expected runs/wickets.
+
+Input: match context → output Pakistan win probability curve.
+
+Action Plan (Streamlit):
+
+python
+import streamlit as st
+
+st.title("Pakistan Cricket Analytics")
+player = st.selectbox("Select Player", pak_players)
+st.write(f"Predicted runs for {player}: {model_runs.predict(player_vector)}")
+9. Maintenance
+Retrain models periodically with new matches.
+
+Update player feature store after every series.
+
+Store model versions for reproducibility.
